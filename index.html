@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Roberto — Performance Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0c10; --bg-2: #0e1117; --surface: #14181f; --surface-2: #1a1f28;
+    --border: #232a35; --border-strong: #2e3744;
+    --text: #f4f6fa; --text-2: #c2c8d2; --muted: #7a8290;
+    --accent: #c4ff3d; --accent-soft: rgba(196, 255, 61, 0.15); --accent-glow: rgba(196, 255, 61, 0.4);
+    --push: #ff7a45; --pull: #4dabf7; --legs: #c4ff3d; --other: #c084fc; --danger: #ff5470;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  body::before { content: ''; position: fixed; inset: 0; background: radial-gradient(800px 500px at 10% -10%, rgba(196, 255, 61, 0.08), transparent 70%), radial-gradient(900px 600px at 110% 20%, rgba(77, 171, 247, 0.06), transparent 70%); pointer-events: none; z-index: 0; }
+  .display { font-family: 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -0.02em; }
+
+  nav.topbar { position: sticky; top: 0; z-index: 50; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); background: rgba(10, 12, 16, 0.75); border-bottom: 1px solid var(--border); }
+  .nav-inner { max-width: 1200px; margin: 0 auto; padding: 16px 32px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .logo { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
+  .logo-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent-glow); animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(0.85); } }
+  .nav-links { display: flex; gap: 6px; align-items: center; }
+  .nav-links a { color: var(--text-2); text-decoration: none; font-size: 14px; font-weight: 500; padding: 8px 14px; border-radius: 8px; transition: all 0.2s; }
+  .nav-links a:hover { color: var(--text); background: var(--surface); }
+
+  main { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 0 32px 120px; }
+
+  .hero { padding: 80px 0 60px; }
+  .hero-tag { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); padding: 6px 12px; border: 1px solid var(--accent-soft); border-radius: 999px; background: var(--accent-soft); }
+  .hero h1 { font-family: 'Space Grotesk', sans-serif; font-size: clamp(48px, 8vw, 96px); line-height: 0.95; font-weight: 700; letter-spacing: -0.04em; margin: 24px 0 20px; }
+  .hero h1 em { font-style: normal; color: var(--accent); text-shadow: 0 0 40px var(--accent-glow); }
+  .hero p { font-size: 18px; color: var(--text-2); max-width: 560px; line-height: 1.6; }
+  .hero-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 56px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; transition: all 0.2s; }
+  .stat-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+  .stat-card .label { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .stat-card .value { font-family: 'Space Grotesk', sans-serif; font-size: 40px; font-weight: 700; letter-spacing: -0.02em; margin-top: 12px; line-height: 1; }
+  .stat-card .value small { font-size: 14px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .stat-card .sub { font-size: 13px; color: var(--text-2); margin-top: 8px; }
+
+  section.block { padding: 80px 0 20px; }
+  .section-head { display: flex; align-items: end; justify-content: space-between; margin-bottom: 28px; gap: 16px; flex-wrap: wrap; }
+  .section-head .label { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: 0.18em; text-transform: uppercase; }
+  .section-head h2 { font-family: 'Space Grotesk', sans-serif; font-size: clamp(32px, 4vw, 48px); font-weight: 700; letter-spacing: -0.02em; margin-top: 6px; }
+  .section-head p { color: var(--text-2); margin-top: 8px; max-width: 520px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; }
+  .grid { display: grid; gap: 16px; }
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-4 { grid-template-columns: repeat(4, 1fr); }
+
+  .chart-wrap { position: relative; height: 320px; margin-top: 8px; }
+  .chart-wrap.tall { height: 380px; }
+
+  .weight-summary { display: flex; gap: 32px; flex-wrap: wrap; align-items: center; margin-bottom: 4px; }
+  .weight-summary .pill { background: var(--surface-2); border: 1px solid var(--border); padding: 14px 18px; border-radius: 12px; min-width: 140px; }
+  .weight-summary .pill .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 600; }
+  .weight-summary .pill .val { font-family: 'Space Grotesk'; font-size: 28px; font-weight: 700; margin-top: 4px; }
+
+  .toggle { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 4px; gap: 2px; }
+  .toggle button { background: transparent; border: 0; color: var(--text-2); padding: 8px 16px; font-size: 13px; font-weight: 600; border-radius: 7px; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+  .toggle button:hover { color: var(--text); }
+  .toggle button.active { background: var(--accent); color: #0a0c10; }
+
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s; font-family: inherit; }
+  .chip:hover { color: var(--text); border-color: var(--border-strong); }
+  .chip.active { background: var(--text); color: #0a0c10; border-color: var(--text); }
+  .chip[data-cat="PUSH"].active { background: var(--push); border-color: var(--push); color: #1a0a00; }
+  .chip[data-cat="PULL"].active { background: var(--pull); border-color: var(--pull); color: #021425; }
+  .chip[data-cat="LEGS"].active { background: var(--legs); border-color: var(--legs); color: #0a0c10; }
+  .chip[data-cat="OTHER"].active { background: var(--other); border-color: var(--other); color: #1d0a25; }
+
+  .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: 24px; }
+  .ex-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; cursor: pointer; transition: all 0.18s; position: relative; overflow: hidden; }
+  .ex-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--muted); transition: width 0.18s; }
+  .ex-card[data-cat="PUSH"]::before { background: var(--push); }
+  .ex-card[data-cat="PULL"]::before { background: var(--pull); }
+  .ex-card[data-cat="LEGS"]::before { background: var(--legs); }
+  .ex-card[data-cat="OTHER"]::before { background: var(--other); }
+  .ex-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+  .ex-card:hover::before { width: 6px; }
+  .ex-card .cat { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+  .ex-card[data-cat="PUSH"] .cat { color: var(--push); }
+  .ex-card[data-cat="PULL"] .cat { color: var(--pull); }
+  .ex-card[data-cat="LEGS"] .cat { color: var(--legs); }
+  .ex-card[data-cat="OTHER"] .cat { color: var(--other); }
+  .ex-card .ex-name { font-size: 15px; font-weight: 600; margin-top: 6px; line-height: 1.3; }
+  .ex-card .ex-stats { display: flex; gap: 18px; margin-top: 14px; align-items: baseline; }
+  .ex-card .ex-max { font-family: 'Space Grotesk'; font-size: 28px; font-weight: 700; }
+  .ex-card .ex-max small { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .ex-card .ex-gain { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
+  .ex-card .ex-gain.up { color: var(--accent); background: var(--accent-soft); }
+  .ex-card .ex-gain.flat { color: var(--muted); background: var(--surface-2); }
+  .ex-card .ex-meta { margin-top: 12px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .ex-card .ex-meta .last { color: var(--text-2); }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(5, 7, 10, 0.85); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+  .modal-bg.active { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 32px; max-width: 760px; width: 100%; max-height: 90vh; overflow-y: auto; }
+  .modal-head { display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px; }
+  .modal-close { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); cursor: pointer; width: 36px; height: 36px; border-radius: 50%; font-size: 20px; display: flex; align-items: center; justify-content: center; }
+  .modal-close:hover { background: var(--border); }
+  .modal h3 { font-family: 'Space Grotesk'; font-size: 28px; font-weight: 700; line-height: 1.1; }
+  .modal .modal-cat { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; }
+  .modal-stats { display: flex; gap: 12px; margin: 20px 0 8px; flex-wrap: wrap; }
+  .modal-stats .ms { background: var(--surface-2); border: 1px solid var(--border); padding: 12px 16px; border-radius: 10px; min-width: 130px; }
+  .modal-stats .ms .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; font-weight: 600; }
+  .modal-stats .ms .v { font-family: 'Space Grotesk'; font-size: 22px; font-weight: 700; margin-top: 4px; }
+
+  .ptable { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .ptable th, .ptable td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .ptable th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 600; }
+  .ptable tr:hover td { background: var(--surface-2); }
+  .ptable .num { font-family: 'Space Grotesk'; font-weight: 600; text-align: right; }
+
+  /* FOOD LOG */
+  .food-search-wrap { padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--bg-2); border-radius: 16px 16px 0 0; position: relative; }
+  .food-search-wrap input { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 12px 16px 12px 42px; border-radius: 10px; font-family: inherit; font-size: 14px; outline: none; transition: border-color 0.15s, box-shadow 0.15s; }
+  .food-search-wrap input::placeholder { color: var(--muted); }
+  .food-search-wrap input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .food-search-wrap .search-icon { position: absolute; left: 33px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; font-size: 18px; }
+  .food-empty-state { padding: 48px 24px; text-align: center; color: var(--muted); font-size: 14px; }
+  .food-list { max-height: 870px; overflow-y: auto; overscroll-behavior: contain; }
+  .food-list::-webkit-scrollbar { width: 8px; }
+  .food-list::-webkit-scrollbar-track { background: transparent; }
+  .food-list::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+  .food-list::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+  .food-row { display: flex; justify-content: space-between; align-items: center; padding: 18px 24px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.15s, padding-left 0.15s; }
+  .food-row:hover { background: var(--surface-2); padding-left: 30px; }
+  .food-row:last-child { border-bottom: 0; }
+  .food-row .frow-date { font-weight: 600; font-size: 15px; color: var(--text); }
+  .food-row .frow-meta { display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 13px; }
+  .food-row.empty .frow-date { color: var(--muted); font-weight: 500; }
+  .food-row.empty .frow-meta { opacity: 0.7; }
+  .cal-pill { background: var(--accent-soft); color: var(--accent); padding: 4px 12px; border-radius: 999px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 13px; }
+  .empty-pill { color: var(--muted); font-size: 12px; padding: 4px 12px; border: 1px dashed var(--border-strong); border-radius: 999px; }
+  .food-chev { color: var(--muted); font-size: 18px; transition: transform 0.15s; }
+  .food-row:hover .food-chev { color: var(--accent); transform: translateX(3px); }
+  .food-list-hint { text-align: center; padding: 14px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); background: var(--bg-2); border-radius: 0 0 16px 16px; }
+  .meals-block { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; color: var(--text-2); font-size: 14px; line-height: 1.7; margin: 16px 0 24px; }
+  .meals-block strong { color: var(--accent); font-weight: 700; }
+
+  .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-top: 24px; }
+  .photo-cell { aspect-ratio: 3/4; background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); text-align: center; transition: all 0.2s; overflow: hidden; position: relative; }
+  .photo-cell:hover { border-color: var(--accent); color: var(--text-2); }
+  .photo-cell .wknum { font-family: 'Space Grotesk'; font-size: 36px; font-weight: 700; color: var(--text-2); }
+  .photo-cell .wkdate { font-size: 11px; color: var(--muted); margin-top: 4px; letter-spacing: 0.05em; }
+  .photo-cell .wkicon { font-size: 22px; margin-top: 12px; opacity: 0.4; }
+  .photo-instructions { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 18px 22px; color: var(--text-2); font-size: 14px; margin-top: 20px; line-height: 1.6; }
+  .photo-instructions code { background: var(--bg); padding: 2px 6px; border-radius: 4px; font-size: 12px; color: var(--accent); }
+
+  .sleep-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+  .sleep-stats .ms { background: var(--surface-2); border: 1px solid var(--border); padding: 18px; border-radius: 12px; }
+  .sleep-stats .ms .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; }
+  .sleep-stats .ms .v { font-family: 'Space Grotesk'; font-size: 32px; font-weight: 700; margin-top: 6px; }
+  .sleep-stats .ms .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  footer { position: relative; z-index: 1; border-top: 1px solid var(--border); padding: 40px 32px; text-align: center; color: var(--muted); font-size: 13px; margin-top: 60px; }
+
+  @media (max-width: 900px) {
+    .hero-stats { grid-template-columns: repeat(2, 1fr); }
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+    main { padding: 0 20px 80px; }
+    .hero { padding: 56px 0 40px; }
+    section.block { padding: 60px 0 12px; }
+    .card { padding: 20px; }
+    .sleep-stats { grid-template-columns: 1fr; }
+    .food-row { padding: 16px 18px; }
+    .food-row:hover { padding-left: 22px; }
+    .food-list { max-height: 700px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="topbar">
+  <div class="nav-inner">
+    <div class="logo"><span class="logo-dot"></span> Roberto</div>
+    <div class="nav-links">
+      <a href="#weight">Weight</a>
+      <a href="#food">Food</a>
+      <a href="#sleep">Sleep</a>
+      <a href="#gym">Gym</a>
+      <a href="#prs">PRs</a>
+      <a href="#photos">Photos</a>
+    </div>
+  </div>
+</nav>
+
+<main>
+
+  <section class="hero">
+    <span class="hero-tag">● Performance Dashboard · 2026</span>
+    <h1 class="display">Train hard. <em>Track harder.</em></h1>
+    <p>A live record of every gym session, weigh-in, run, and rep. Data-driven progress toward 90 kg and beyond.</p>
+    <div class="hero-stats" id="heroStats"></div>
+  </section>
+
+  <section class="block" id="weight">
+    <div class="section-head">
+      <div>
+        <div class="label">Bodyweight</div>
+        <h2 class="display">Weight progression</h2>
+        <p>Goal: gain +0.25 kg per week — from 84.5 kg to 90 kg.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="weight-summary" id="weightSummary"></div>
+      <div class="chart-wrap tall" style="margin-top: 24px;"><canvas id="weightChart"></canvas></div>
+    </div>
+  </section>
+
+  <section class="block" id="food">
+    <div class="section-head">
+      <div>
+        <div class="label">Nutrition</div>
+        <h2 class="display">Daily food log</h2>
+        <p>Tap any day to see the full meal breakdown — calories, macros, training, and sleep.</p>
+      </div>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden">
+      <div class="food-search-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="text" id="foodSearch" placeholder="Search by date — e.g. April 5, Monday, May 2025" autocomplete="off" />
+      </div>
+      <div class="food-list" id="foodList"></div>
+      <div class="food-list-hint">Scroll inside this box · oldest first · click a day for details</div>
+    </div>
+  </section>
+
+  <section class="block" id="sleep">
+    <div class="section-head">
+      <div>
+        <div class="label">Recovery</div>
+        <h2 class="display">Sleep insights</h2>
+        <p>How you sleep shapes how you lift. Toggle the view to spot patterns.</p>
+      </div>
+      <div class="toggle" id="sleepToggle">
+        <button class="active" data-period="day">Day</button>
+        <button data-period="week">Week</button>
+        <button data-period="month">Month</button>
+        <button data-period="year">Year</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sleep-stats" id="sleepStats"></div>
+      <div class="chart-wrap tall"><canvas id="sleepChart"></canvas></div>
+    </div>
+  </section>
+
+  <section class="block" id="gym">
+    <div class="section-head">
+      <div>
+        <div class="label">Strength</div>
+        <h2 class="display">Lifting dashboard</h2>
+        <p>27 exercises tracked. Click any card to see your full progression.</p>
+      </div>
+      <div class="chips" id="gymChips">
+        <button class="chip active" data-cat="ALL">All</button>
+        <button class="chip" data-cat="PUSH">Push</button>
+        <button class="chip" data-cat="PULL">Pull</button>
+        <button class="chip" data-cat="LEGS">Legs</button>
+        <button class="chip" data-cat="OTHER">Other</button>
+      </div>
+    </div>
+    <div class="grid grid-4" id="splitSummary"></div>
+    <div class="ex-grid" id="exGrid"></div>
+  </section>
+
+  <section class="block" id="prs">
+    <div class="section-head">
+      <div>
+        <div class="label">Personal Records</div>
+        <h2 class="display">Track &amp; swim</h2>
+        <p>Years of competition records — Lincoln, AASCA, Turrialba, Cartago.</p>
+      </div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3 class="display" style="font-size:22px;font-weight:700;margin-bottom:8px">Track &amp; Field</h3>
+        <p style="color:var(--text-2);font-size:13px;margin-bottom:16px">Best times across distances</p>
+        <table class="ptable" id="runTable"></table>
+      </div>
+      <div class="card">
+        <h3 class="display" style="font-size:22px;font-weight:700;margin-bottom:8px">Swimming</h3>
+        <p style="color:var(--text-2);font-size:13px;margin-bottom:16px">Pool records by stroke</p>
+        <table class="ptable" id="swimTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="photos">
+    <div class="section-head">
+      <div>
+        <div class="label">Visual Progress</div>
+        <h2 class="display">Photo timeline</h2>
+        <p>Weekly progress photos — visual proof the numbers are working.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="photo-grid" id="photoGrid"></div>
+      <div class="photo-instructions">
+        <strong style="color:var(--text)">How to add photos:</strong> Save your weekly photo as
+        <code>photos/week-1.jpg</code>, <code>photos/week-2.jpg</code>, etc., in the same folder as this page.
+        They'll appear automatically. (Recommended: same pose, same lighting, same time of day.)
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="modal-bg" id="foodModalBg">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-cat" style="color: var(--accent)">Daily Log</div>
+        <h3 id="foodModalTitle"></h3>
+      </div>
+      <button class="modal-close" id="foodModalClose">×</button>
+    </div>
+    <div id="foodModalBody"></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-cat" id="modalCat"></div>
+        <h3 id="modalTitle"></h3>
+      </div>
+      <button class="modal-close" id="modalClose">×</button>
+    </div>
+    <div class="modal-stats" id="modalStats"></div>
+    <div class="chart-wrap"><canvas id="modalChart"></canvas></div>
+    <table class="ptable" id="modalTable" style="margin-top:24px"></table>
+  </div>
+</div>
+
+<footer>
+  Built from your Gym Analytics workbook — every number on this page comes straight from your tracker.
+</footer>
+
+<script>
+const DATA = {"exercises": [{"category": "PUSH", "name": "Dumbbell  Shoulder Press", "sessions": [{"date": "2026-03-21", "value": 50.1, "type": "Push"}, {"date": "2026-03-29", "value": 55.1, "type": "Push"}, {"date": "2026-05-04", "value": 60.1, "type": "Push"}, {"date": "2026-05-07", "value": 65.1, "type": "Push"}], "max": 65.1, "start": 50.1, "gain": 15.0, "gain_pct": 29.9, "id": "dumbbell-shoulder-press"}, {"category": "PUSH", "name": "Dumbbell Lateral Raise", "sessions": [{"date": "2026-03-29", "value": 25.1, "type": "Push"}, {"date": "2026-05-07", "value": 30.1, "type": "Push"}], "max": 30.1, "start": 25.1, "gain": 5.0, "gain_pct": 19.9, "id": "dumbbell-lateral-raise"}, {"category": "PUSH", "name": "Seated Dumbbell Front Raise", "sessions": [{"date": "2026-03-21", "value": 20.1, "type": "Push"}, {"date": "2026-03-29", "value": 20.1, "type": "Push"}], "max": 20.1, "start": 20.1, "gain": 0.0, "gain_pct": 0.0, "id": "seated-dumbbell-front-raise"}, {"category": "PUSH", "name": "Regular Tricep on Rope", "sessions": [{"date": "2026-03-21", "value": 100.1, "type": "Push"}, {"date": "2026-03-29", "value": 120.1, "type": "Push"}, {"date": "2026-05-07", "value": 140.1, "type": "Push"}], "max": 140.1, "start": 100.1, "gain": 40.0, "gain_pct": 40.0, "id": "regular-tricep-on-rope"}, {"category": "PUSH", "name": "Dumbbell Bench Press", "sessions": [{"date": "2026-03-29", "value": 80.1, "type": "Push"}, {"date": "2026-05-04", "value": 85.1, "type": "Push"}, {"date": "2026-05-07", "value": 90.1, "type": "Push"}], "max": 90.1, "start": 80.1, "gain": 10.0, "gain_pct": 12.5, "id": "dumbbell-bench-press"}, {"category": "PUSH", "name": "Incline Dumbbell  Bench Press", "sessions": [{"date": "2026-03-21", "value": 70.1, "type": "Push"}, {"date": "2026-05-07", "value": 80.1, "type": "Push"}], "max": 80.1, "start": 70.1, "gain": 10.0, "gain_pct": 14.3, "id": "incline-dumbbell-bench-press"}, {"category": "PUSH", "name": "Machine Pectoral Fly", "sessions": [{"date": "2026-05-04", "value": 170.1, "type": "Push"}], "max": 170.1, "start": 170.1, "gain": 0.0, "gain_pct": 0.0, "id": "machine-pectoral-fly"}, {"category": "PUSH", "name": "Dumbbell Chest Fly", "sessions": [{"date": "2026-03-21", "value": 30.1, "type": "Push"}], "max": 30.1, "start": 30.1, "gain": 0.0, "gain_pct": 0.0, "id": "dumbbell-chest-fly"}, {"category": "PUSH", "name": "Dips", "sessions": [{"date": "2026-03-21", "value": 15.0, "type": "Push"}, {"date": "2026-05-07", "value": 15.0, "type": "Push"}], "max": 15.0, "start": 15.0, "gain": 0.0, "gain_pct": 0.0, "id": "dips"}, {"category": "PULL", "name": "Rear Deltoid", "sessions": [{"date": "2026-05-05", "value": 110.1, "type": "Pull"}], "max": 110.1, "start": 110.1, "gain": 0.0, "gain_pct": 0.0, "id": "rear-deltoid"}, {"category": "PULL", "name": "Back Extensions", "sessions": [{"date": "2026-03-20", "value": 25.1, "type": "Pull"}, {"date": "2026-05-05", "value": 35.1, "type": "Pull"}], "max": 35.1, "start": 25.1, "gain": 10.0, "gain_pct": 39.8, "id": "back-extensions"}, {"category": "PULL", "name": "Lat Pull Down", "sessions": [{"date": "2026-03-20", "value": 140.1, "type": "Pull"}, {"date": "2026-04-28", "value": 165.1, "type": "Pull"}], "max": 165.1, "start": 140.1, "gain": 25.0, "gain_pct": 17.8, "id": "lat-pull-down"}, {"category": "PULL", "name": "Dumble Rows", "sessions": [{"date": "2026-05-05", "value": 90.1, "type": "Pull"}], "max": 90.1, "start": 90.1, "gain": 0.0, "gain_pct": 0.0, "id": "dumble-rows"}, {"category": "PULL", "name": "Machine Cable Rows", "sessions": [{"date": "2026-03-20", "value": 170.1, "type": "Pull"}, {"date": "2026-04-12", "value": 170.1, "type": "Pull"}], "max": 170.1, "start": 170.1, "gain": 0.0, "gain_pct": 0.0, "id": "machine-cable-rows"}, {"category": "PULL", "name": "Assisted Bisep Curls en machine / machine arm curls", "sessions": [{"date": "2026-03-20", "value": 90.1, "type": "Pull"}, {"date": "2026-04-12", "value": 90.1, "type": "Pull"}, {"date": "2026-05-05", "value": 100.1, "type": "Pull"}], "max": 100.1, "start": 90.1, "gain": 10.0, "gain_pct": 11.1, "id": "assisted-bisep-curls-en-machine-machine-arm-curls"}, {"category": "PULL", "name": "Seated Biceps", "sessions": [{"date": "2026-04-12", "value": 35.8, "type": "Pull"}], "max": 35.8, "start": 35.8, "gain": 0.0, "gain_pct": 0.0, "id": "seated-biceps"}, {"category": "PULL", "name": "Hammer Bicep Curls", "sessions": [{"date": "2026-03-20", "value": 35.1, "type": "Pull"}, {"date": "2026-04-28", "value": 40.1, "type": "Pull"}], "max": 40.1, "start": 35.1, "gain": 5.0, "gain_pct": 14.2, "id": "hammer-bicep-curls"}, {"category": "PULL", "name": "Standing Machine curl", "sessions": [{"date": "2026-03-29", "value": 110.1, "type": "Push"}, {"date": "2026-04-12", "value": 110.1, "type": "Pull"}, {"date": "2026-05-05", "value": 130.1, "type": "Pull"}], "max": 130.1, "start": 110.1, "gain": 20.0, "gain_pct": 18.2, "id": "standing-machine-curl"}, {"category": "PULL", "name": "Dumbell Shrugs", "sessions": [{"date": "2026-04-28", "value": 50.1, "type": "Pull"}], "max": 50.1, "start": 50.1, "gain": 0.0, "gain_pct": 0.0, "id": "dumbell-shrugs"}, {"category": "LEGS", "name": "Squats with 45 Bar", "sessions": [{"date": "2026-02-21", "value": 90.0, "type": "Legs"}, {"date": "2026-03-28", "value": 80.1, "type": "Legs"}, {"date": "2026-05-01", "value": 90.0, "type": "Legs"}], "max": 90.0, "start": 90.0, "gain": 0.0, "gain_pct": 0.0, "id": "squats-with-45-bar"}, {"category": "LEGS", "name": "Horizontal Leg Press", "sessions": [{"date": "2026-05-06", "value": 320.6, "type": "Legs"}], "max": 320.6, "start": 320.6, "gain": 0.0, "gain_pct": 0.0, "id": "horizontal-leg-press"}, {"category": "LEGS", "name": "Leg Extention", "sessions": [{"date": "2026-05-06", "value": 190.1, "type": "Legs"}], "max": 190.1, "start": 190.1, "gain": 0.0, "gain_pct": 0.0, "id": "leg-extention"}, {"category": "LEGS", "name": "Seated Calfs", "sessions": [{"date": "2026-02-21", "value": 70.2, "type": "Legs"}, {"date": "2026-05-06", "value": 90.2, "type": "Legs"}], "max": 90.2, "start": 70.2, "gain": 20.0, "gain_pct": 28.5, "id": "seated-calfs"}, {"category": "LEGS", "name": "Seated Leg Curl", "sessions": [{"date": "2026-05-01", "value": 165.1, "type": "Legs"}], "max": 165.1, "start": 165.1, "gain": 0.0, "gain_pct": 0.0, "id": "seated-leg-curl"}, {"category": "LEGS", "name": "Hip Adduction", "sessions": [{"date": "2026-02-21", "value": 145.1, "type": "Legs"}, {"date": "2026-03-28", "value": 145.1, "type": "Legs"}], "max": 145.1, "start": 145.1, "gain": 0.0, "gain_pct": 0.0, "id": "hip-adduction"}, {"category": "LEGS", "name": "Hip Abduction", "sessions": [{"date": "2026-02-21", "value": 140.1, "type": "Legs"}, {"date": "2026-03-28", "value": 145.1, "type": "Legs"}], "max": 145.1, "start": 140.1, "gain": 5.0, "gain_pct": 3.6, "id": "hip-abduction"}, {"category": "LEGS", "name": "Bulgarian Squat with dumble", "sessions": [{"date": "2026-03-28", "value": 40.1, "type": "Legs"}, {"date": "2026-05-06", "value": 45.1, "type": "Legs"}], "max": 45.1, "start": 40.1, "gain": 5.0, "gain_pct": 12.5, "id": "bulgarian-squat-with-dumble"}], "workout_days": [{"date": "2026-02-21", "short": "Feb 21", "type": "Legs"}, {"date": "2026-03-20", "short": "Mar 20", "type": "Pull"}, {"date": "2026-03-21", "short": "Mar 21", "type": "Push"}, {"date": "2026-03-28", "short": "Mar 28", "type": "Legs"}, {"date": "2026-03-29", "short": "Mar 29", "type": "Push"}, {"date": "2026-04-12", "short": "Apr 12", "type": "Pull"}, {"date": "2026-04-22", "short": "Apr 22", "type": "Other"}, {"date": "2026-04-28", "short": "Apr 28", "type": "Pull"}, {"date": "2026-05-01", "short": "May 01", "type": "Legs"}, {"date": "2026-05-04", "short": "May 04", "type": "Push"}, {"date": "2026-05-05", "short": "May 05", "type": "Pull"}, {"date": "2026-05-06", "short": "May 06", "type": "Legs"}, {"date": "2026-05-07", "short": "May 07", "type": "Push"}], "food_log": [{"date": "2026-05-04", "calories": 4028, "protein": 226, "carbs": 419, "fat": 163, "meals": "B: 4 eggs, Olé Xtreme Wellness high fiber tortilla, 2tbsp PB, 2tsp lowfat cottage cheese (Friendly Farms 2%) | L: 2c enriched long grain white rice (Earthly Grains), 2c chicken breast, 1/2c BBQ sauce, chipotle avocado lime ranch, 1c mixed nuts, 1c carrots, 1/2c lettuce | Post-gym: protein shake (250ml milk) + banana | D: 3c enriched long grain white rice (Earthly Grains), 1/2c lowfat cottage cheese (Friendly Farms 2%), 2 oranges, 10 grapes", "exercise": "Run + Lifting", "watch_cal": 587, "adjusted_target": 3890.25, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-05", "calories": 3916, "protein": 229, "carbs": 513, "fat": 106.5, "meals": "B: 4 eggs, Olé Xtreme Wellness high fiber tortilla, 2tbsp PB, 4 slices Lunch Mate roast beef, 1c mushrooms, 1/2c lowfat cottage cheese (Friendly Farms 2%), 500ml coconut water | Post-gym: protein shake (250ml milk) + banana | S: 1c nonfat Greek yogurt (Friendly Farms), 10 grapes, 2 oranges | L: 3.5c enriched long grain white rice (Earthly Grains), 3/4c ground turkey (85/15), 1/2c carrots, 1/2c lettuce, 1 whole avocado | D: 3.5c enriched long grain white rice (Earthly Grains), 3/4c ground turkey (85/15) | Late S: 6 slices Lunch Mate Deli Selected oven turkey breast, 1 CLIF Kid ZBar Protein (chocolate chip)", "exercise": "Lifting", "watch_cal": null, "adjusted_target": 3450, "sleep_hours": 8.83, "sleep_raw": "8h 50min"}, {"date": "2026-05-06", "calories": 3431, "protein": 200.1, "carbs": 432.5, "fat": 103.6, "meals": "B: 4 eggs, Olé Xtreme Wellness high fiber tortilla, 2tbsp PB, 5 slices Lunch Mate roast beef, 1c mushrooms, 1/8c lowfat cottage cheese (Friendly Farms 2%) | L: 1.5c ground turkey (85/15), 2.5c enriched long grain white rice (Earthly Grains), 1/2c mixed peas & carrots, 1tbsp honey, 1/4c chopped lettuce | Post-gym: protein shake (water) + banana | S: 1 orange, 7 grapes, 1 CLIF Kid ZBar Protein (chocolate chip) | D: 1.5c ground turkey (85/15), 3.5c white rice (cooked), 1/2 avocado, 1tbsp honey, 1 orange", "exercise": "Lifting", "watch_cal": null, "adjusted_target": 3450, "sleep_hours": 6.1, "sleep_raw": "6h 6min"}, {"date": "2026-05-07", "calories": 2477, "protein": 129.3, "carbs": 224.5, "fat": 126, "meals": "B: 6 eggs, 2 Olé Xtreme Wellness high fiber tortillas, 1/8c PB, 3 bacon strips, 4 slices Lunch Mate roast beef, 2tbsp olive oil, 7 grapes | L: 1.5c ground turkey (85/15), 3.5c white rice (cooked), 1tbsp honey, 1/2 avocado", "exercise": "Lifting", "watch_cal": null, "adjusted_target": 3450, "sleep_hours": 8.32, "sleep_raw": "8h 19min"}, {"date": "2026-05-08", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-09", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-10", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-11", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-12", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-13", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-14", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-15", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-16", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-17", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-18", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-19", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-20", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-21", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-22", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-23", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-24", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-25", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-26", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-27", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-28", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-29", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-30", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}, {"date": "2026-05-31", "calories": null, "protein": null, "carbs": null, "fat": null, "meals": null, "exercise": null, "watch_cal": null, "adjusted_target": null, "sleep_hours": null, "sleep_raw": null}], "weekly_weight": [{"week": 1, "date": "2026-05-05", "weight": 84.5, "target": 84.5}, {"week": 2, "date": "2026-05-12", "weight": null, "target": 84.75}, {"week": 3, "date": "2026-05-19", "weight": null, "target": 85}, {"week": 4, "date": "2026-05-26", "weight": null, "target": 85.25}, {"week": 5, "date": "2026-06-02", "weight": null, "target": 85.5}, {"week": 6, "date": "2026-06-09", "weight": null, "target": 85.75}, {"week": 7, "date": "2026-06-16", "weight": null, "target": 86}, {"week": 8, "date": "2026-06-23", "weight": null, "target": 86.25}, {"week": 9, "date": "2026-06-30", "weight": null, "target": 86.5}, {"week": 10, "date": "2026-07-07", "weight": null, "target": 86.75}, {"week": 11, "date": "2026-07-14", "weight": null, "target": 87}, {"week": 12, "date": "2026-07-21", "weight": null, "target": 87.25}, {"week": 13, "date": "2026-07-28", "weight": null, "target": 87.5}, {"week": 14, "date": "2026-04-08 00:00:00", "weight": null, "target": 87.75}, {"week": 15, "date": "2026-11-08 00:00:00", "weight": null, "target": 88}, {"week": 16, "date": "2026-08-18", "weight": null, "target": 88.25}, {"week": 17, "date": "2026-08-25", "weight": null, "target": 88.5}, {"week": 18, "date": "2026-01-09 00:00:00", "weight": null, "target": 88.75}, {"week": 19, "date": "2026-08-09 00:00:00", "weight": null, "target": 89}, {"week": 20, "date": "2026-09-15", "weight": null, "target": 89.25}, {"week": 21, "date": "2026-09-22", "weight": null, "target": 89.5}, {"week": 22, "date": "2026-09-29", "weight": null, "target": 89.75}, {"week": 23, "date": "2026-06-10 00:00:00", "weight": null, "target": 90}], "running": [{"distance": "200", "time": "29s", "event": "Entreno Lincoln", "date": "Mayo 17, 2022"}, {"distance": "300", "time": "44s", "event": "Entreno Lincoln", "date": "Octubre 21, 2022"}, {"distance": "600", "time": "2:01", "event": "Entreno Lincoln", "date": "Enero 30, 2023"}, {"distance": "800", "time": "2:16", "event": "AASCA", "date": "Noviembre 18, 2022"}, {"distance": "1000", "time": "3:04", "event": "AASCA", "date": "Noviembre 18, 2022"}, {"distance": "1200", "time": "4:07", "event": "Entreno Lincoln", "date": "Enero 30, 2023"}, {"distance": "1500", "time": "4:48", "event": "Torneo Turrialba", "date": "Abril 17, 2023"}, {"distance": "3000", "time": "10:28", "event": "AASCA", "date": "Noviembre 18, 2022"}, {"distance": "5000", "time": "21:12", "event": "XMAS Run", "date": "Deciembre 11, 2022"}, {"distance": "10000", "time": "48:00", "event": "Maratón de San Jose", "date": "Mayo 21, 2023"}], "swimming": [{"distance": "100 libre", "time": "1:10", "event": "Torneo Federado Villa Deportiva de Escazú", "date": "Septiembre 10, 2022"}, {"distance": "50 pecho", "time": "39.04s", "event": "Clases natación CRCC", "date": "Octubre 20, 2022"}, {"distance": "25  libre", "time": "12.84s", "event": "Clases natación CRCC", "date": "Octubre 25, 2022"}, {"distance": "100 pecho", "time": "1:25", "event": "Torneo en piscina Municipal Santa Ana", "date": "Octubre 28, 2022"}, {"distance": "200 pecho", "time": "3:21", "event": "Polideportivo de Cartago (3ro de mi categoría)", "date": "Febrero 17, 2023"}], "stats": {"total_sessions": 13, "total_exercises": 27, "push_days": 4, "pull_days": 4, "legs_days": 4, "other_days": 1, "first_date": "2026-02-21", "latest_date": "2026-05-07", "total_gain": 180.0, "start_weight": 84.5, "target_weight": 90}};
+
+Chart.defaults.color = '#7a8290';
+Chart.defaults.borderColor = '#232a35';
+Chart.defaults.font.family = "'Inter', sans-serif";
+
+const C = { text: '#f4f6fa', muted: '#7a8290', accent: '#c4ff3d', accentSoft: 'rgba(196, 255, 61, 0.18)', push: '#ff7a45', pull: '#4dabf7', legs: '#c4ff3d', other: '#c084fc', border: '#232a35' };
+const catColor = (cat) => ({PUSH: C.push, PULL: C.pull, LEGS: C.legs, OTHER: C.other}[cat] || C.muted);
+
+function fmtDate(iso) { if (!iso) return ''; const d = typeof iso === 'string' ? new Date(iso) : iso; if (isNaN(d)) return iso; return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+function fmtShort(iso) { const d = new Date(iso); if (isNaN(d)) return iso; return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+function fmtLongDate(iso) { const d = new Date(iso + 'T00:00:00'); if (isNaN(d)) return iso; return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }); }
+
+function renderHero() {
+  const s = DATA.stats;
+  document.getElementById('heroStats').innerHTML = `
+    <div class="stat-card"><div class="label">Sessions</div><div class="value">${s.total_sessions}</div><div class="sub">since ${fmtShort(s.first_date)}</div></div>
+    <div class="stat-card"><div class="label">Exercises tracked</div><div class="value">${s.total_exercises}</div><div class="sub">across push, pull, legs</div></div>
+    <div class="stat-card"><div class="label">Total lbs gained</div><div class="value">+${s.total_gain}<small>lbs</small></div><div class="sub">across all PRs</div></div>
+    <div class="stat-card"><div class="label">Target weight</div><div class="value">${s.target_weight}<small>kg</small></div><div class="sub">from ${s.start_weight} kg start</div></div>
+  `;
+}
+
+function renderWeight() {
+  const ww = DATA.weekly_weight.filter(w => w.week);
+  const labels = ww.map(w => `W${w.week}`);
+  const actuals = ww.map(w => w.weight);
+  const targets = ww.map(w => w.target);
+  const filled = actuals.filter(a => a !== null);
+  const current = filled.length ? filled[filled.length - 1] : DATA.stats.start_weight;
+  const change = +(current - DATA.stats.start_weight).toFixed(2);
+  const remaining = +(DATA.stats.target_weight - current).toFixed(2);
+  document.getElementById('weightSummary').innerHTML = `
+    <div class="pill"><div class="lbl">Start</div><div class="val">${DATA.stats.start_weight}<span style="font-size:14px;color:var(--muted)"> kg</span></div></div>
+    <div class="pill"><div class="lbl">Current</div><div class="val">${current}<span style="font-size:14px;color:var(--muted)"> kg</span></div></div>
+    <div class="pill"><div class="lbl">Change</div><div class="val" style="color:${change >= 0 ? 'var(--accent)' : 'var(--danger)'}">${change >= 0 ? '+' : ''}${change}<span style="font-size:14px;color:var(--muted)"> kg</span></div></div>
+    <div class="pill"><div class="lbl">To target</div><div class="val">${remaining}<span style="font-size:14px;color:var(--muted)"> kg</span></div></div>
+  `;
+  new Chart(document.getElementById('weightChart'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'Target (+0.25 kg/wk)', data: targets, borderColor: C.muted, borderWidth: 1.5, borderDash: [6, 4], pointRadius: 0, fill: false, tension: 0 },
+      { label: 'Actual', data: actuals, borderColor: C.accent, backgroundColor: C.accentSoft, borderWidth: 3, pointBackgroundColor: C.accent, pointRadius: 5, pointHoverRadius: 7, tension: 0.25, fill: true, spanGaps: true },
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { usePointStyle: true, padding: 16 } },
+        tooltip: { backgroundColor: '#0e1117', borderColor: C.border, borderWidth: 1, padding: 12, callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y} kg` } },
+      },
+      scales: { x: { grid: { color: C.border }, ticks: { maxRotation: 0 } }, y: { grid: { color: C.border }, ticks: { callback: v => v + ' kg' } } },
+    },
+  });
+}
+
+function renderFoodLog(searchTerm) {
+  searchTerm = searchTerm || '';
+  // Oldest first → scrolling down shows newer dates
+  let entries = [...DATA.food_log].sort((a, b) => a.date.localeCompare(b.date));
+  const q = searchTerm.trim().toLowerCase();
+  if (q) {
+    entries = entries.filter(e => {
+      const longDate = fmtLongDate(e.date).toLowerCase();
+      return longDate.includes(q) || e.date.includes(q);
+    });
+  }
+  const list = document.getElementById('foodList');
+  if (entries.length === 0) {
+    list.innerHTML = `<div class="food-empty-state">No dates match "<strong style="color:var(--text-2)">${searchTerm}</strong>"</div>`;
+    return;
+  }
+  list.innerHTML = entries.map(e => {
+    const has = e.calories !== null;
+    return `
+      <div class="food-row ${has ? '' : 'empty'}" data-date="${e.date}">
+        <div class="frow-date">${fmtLongDate(e.date)}</div>
+        <div class="frow-meta">
+          ${has ? `<span class="cal-pill">${e.calories} kcal</span>${e.sleep_raw ? `<span>${e.sleep_raw}</span>` : ''}` : `<span class="empty-pill">No entry yet</span>`}
+          <span class="food-chev">›</span>
+        </div>
+      </div>`;
+  }).join('');
+  list.querySelectorAll('.food-row').forEach(r => r.addEventListener('click', () => openFoodModal(r.dataset.date)));
+}
+document.getElementById('foodSearch').addEventListener('input', e => renderFoodLog(e.target.value));
+
+function openFoodModal(date) {
+  const e = DATA.food_log.find(x => x.date === date);
+  if (!e) return;
+  document.getElementById('foodModalTitle').textContent = fmtLongDate(date);
+  if (e.calories === null) {
+    document.getElementById('foodModalBody').innerHTML = `<div class="meals-block" style="text-align:center; color:var(--muted); padding:32px">No data logged for this day yet — when you fill it in your Excel, it'll show up here.</div>`;
+  } else {
+    const meals = e.meals
+      ? e.meals.replace(/\| ?/g, '<br><br>').replace(/\b(B:|L:|D:|S:|Snack:|Breakfast:|Lunch:|Dinner:|Post-gym:|Late S:)/g, '<strong>$1</strong>')
+      : '<em style="color:var(--muted)">No meal notes for this day.</em>';
+    const stats = [
+      { lbl: 'Calories', v: e.calories, unit: 'kcal' },
+      ...(e.protein != null ? [{ lbl: 'Protein', v: e.protein, unit: 'g' }] : []),
+      ...(e.carbs != null ? [{ lbl: 'Carbs', v: e.carbs, unit: 'g' }] : []),
+      ...(e.fat != null ? [{ lbl: 'Fat', v: e.fat, unit: 'g' }] : []),
+      ...(e.exercise ? [{ lbl: 'Exercise', v: e.exercise, unit: '', textOnly: true }] : []),
+      ...(e.sleep_raw ? [{ lbl: 'Sleep', v: e.sleep_raw, unit: '', textOnly: true }] : []),
+      ...(e.watch_cal != null ? [{ lbl: 'Watch burn', v: e.watch_cal, unit: 'kcal' }] : []),
+      ...(e.adjusted_target != null ? [{ lbl: 'Adj. target', v: Math.round(e.adjusted_target), unit: 'kcal' }] : []),
+    ];
+    document.getElementById('foodModalBody').innerHTML = `
+      <div class="meals-block">${meals}</div>
+      <div class="modal-stats">
+        ${stats.map(s => `<div class="ms"><div class="lbl">${s.lbl}</div><div class="v" style="${s.textOnly ? 'font-size:18px' : ''}">${s.v}${s.unit ? `<small style="font-size:13px;color:var(--muted)"> ${s.unit}</small>` : ''}</div></div>`).join('')}
+      </div>`;
+  }
+  document.getElementById('foodModalBg').classList.add('active');
+}
+document.getElementById('foodModalClose').addEventListener('click', () => document.getElementById('foodModalBg').classList.remove('active'));
+document.getElementById('foodModalBg').addEventListener('click', e => { if (e.target.id === 'foodModalBg') e.currentTarget.classList.remove('active'); });
+
+let sleepChart = null;
+function renderSleep(period) {
+  period = period || 'day';
+  const entries = DATA.food_log.filter(e => e.sleep_hours !== null);
+  let buckets = {};
+  if (period === 'day') {
+    entries.forEach(e => buckets[e.date] = e.sleep_hours);
+  } else if (period === 'week') {
+    entries.forEach(e => {
+      const d = new Date(e.date);
+      const onejan = new Date(d.getFullYear(), 0, 1);
+      const wk = Math.ceil(((d - onejan) / 86400000 + onejan.getDay() + 1) / 7);
+      const key = `${d.getFullYear()}-W${String(wk).padStart(2, '0')}`;
+      if (!buckets[key]) buckets[key] = []; buckets[key].push(e.sleep_hours);
+    });
+    Object.keys(buckets).forEach(k => { const a = buckets[k]; buckets[k] = a.reduce((x,y)=>x+y,0)/a.length; });
+  } else if (period === 'month') {
+    entries.forEach(e => { const k = e.date.slice(0,7); if (!buckets[k]) buckets[k] = []; buckets[k].push(e.sleep_hours); });
+    Object.keys(buckets).forEach(k => { const a = buckets[k]; buckets[k] = a.reduce((x,y)=>x+y,0)/a.length; });
+  } else {
+    entries.forEach(e => { const k = e.date.slice(0,4); if (!buckets[k]) buckets[k] = []; buckets[k].push(e.sleep_hours); });
+    Object.keys(buckets).forEach(k => { const a = buckets[k]; buckets[k] = a.reduce((x,y)=>x+y,0)/a.length; });
+  }
+  const keys = Object.keys(buckets).sort();
+  const points = keys.map((k, i) => ({ x: i, y: +buckets[k].toFixed(2), label: k }));
+  const all = entries.map(e => e.sleep_hours);
+  const avg = all.length ? all.reduce((a,b)=>a+b,0)/all.length : 0;
+  const max = all.length ? Math.max(...all) : 0;
+  const min = all.length ? Math.min(...all) : 0;
+  document.getElementById('sleepStats').innerHTML = `
+    <div class="ms"><div class="lbl">Average</div><div class="v">${avg.toFixed(1)}<span style="font-size:14px;color:var(--muted)"> hrs</span></div><div class="sub">across ${all.length} nights</div></div>
+    <div class="ms"><div class="lbl">Best night</div><div class="v">${max.toFixed(1)}<span style="font-size:14px;color:var(--muted)"> hrs</span></div><div class="sub">target: 8.0+ hrs</div></div>
+    <div class="ms"><div class="lbl">Worst night</div><div class="v">${min.toFixed(1)}<span style="font-size:14px;color:var(--muted)"> hrs</span></div><div class="sub">recovery still in progress</div></div>
+  `;
+  if (sleepChart) sleepChart.destroy();
+  sleepChart = new Chart(document.getElementById('sleepChart'), {
+    type: 'scatter',
+    data: { datasets: [
+      { label: 'Hours slept', data: points.map((p,i) => ({ x: i, y: p.y, _label: p.label })),
+        backgroundColor: points.map(p => p.y >= 8 ? C.accent : p.y >= 6.5 ? '#f5b945' : '#ff5470'),
+        pointRadius: 9, pointHoverRadius: 12, borderColor: 'rgba(255,255,255,0.1)', borderWidth: 2, showLine: period !== 'day' },
+      { label: 'Goal (8h)', type: 'line', data: points.map((p,i) => ({ x: i, y: 8 })), borderColor: C.muted, borderDash: [6,4], borderWidth: 1.5, pointRadius: 0, fill: false },
+    ]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { usePointStyle: true, padding: 16 } },
+        tooltip: { backgroundColor: '#0e1117', borderColor: C.border, borderWidth: 1, padding: 12,
+          callbacks: { title: items => items[0].raw._label || '', label: ctx => ctx.dataset.label === 'Goal (8h)' ? '' : `${ctx.parsed.y} hours` } },
+      },
+      scales: {
+        x: { grid: { color: C.border }, ticks: { callback: function(v) { const l = points[v] ? points[v].label : ''; if (!l) return ''; if (period === 'day') return fmtShort(l); return l; }, maxRotation: 0, autoSkip: true }, min: -0.5, max: points.length - 0.5 },
+        y: { grid: { color: C.border }, ticks: { callback: v => v + 'h' }, suggestedMin: 4, suggestedMax: 10 },
+      },
+    },
+  });
+}
+document.getElementById('sleepToggle').addEventListener('click', e => {
+  if (e.target.tagName !== 'BUTTON') return;
+  document.querySelectorAll('#sleepToggle button').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active');
+  renderSleep(e.target.dataset.period);
+});
+
+function renderSplit() {
+  const s = DATA.stats;
+  const items = [
+    { lbl: 'Push days', val: s.push_days, color: C.push },
+    { lbl: 'Pull days', val: s.pull_days, color: C.pull },
+    { lbl: 'Legs days', val: s.legs_days, color: C.legs },
+    { lbl: 'Other', val: s.other_days, color: C.other },
+  ];
+  document.getElementById('splitSummary').innerHTML = items.map(it => `
+    <div class="card" style="padding:20px">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.12em;font-weight:600;color:${it.color}">${it.lbl}</div>
+      <div class="display" style="font-size:36px;font-weight:700;margin-top:6px">${it.val}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px">sessions</div>
+    </div>`).join('');
+}
+
+function renderExercises(filterCat) {
+  filterCat = filterCat || 'ALL';
+  let list = DATA.exercises;
+  if (filterCat !== 'ALL') list = list.filter(e => e.category === filterCat);
+  list = [...list].sort((a, b) => b.gain_pct - a.gain_pct || a.name.localeCompare(b.name));
+  document.getElementById('exGrid').innerHTML = list.map(e => {
+    const last = e.sessions[e.sessions.length - 1];
+    return `
+      <div class="ex-card" data-cat="${e.category}" data-id="${e.id}">
+        <div class="cat">${e.category}</div>
+        <div class="ex-name">${e.name}</div>
+        <div class="ex-stats">
+          <div class="ex-max">${e.max}<small> lbs max</small></div>
+          <div class="ex-gain ${e.gain > 0 ? 'up' : 'flat'}">${e.gain > 0 ? '+' + e.gain + ' lbs' : 'no change'}</div>
+        </div>
+        <div class="ex-meta">
+          <span>${e.sessions.length} session${e.sessions.length === 1 ? '' : 's'}</span>
+          <span class="last">last: ${fmtShort(last.date)} · ${last.value} lbs</span>
+        </div>
+      </div>`;
+  }).join('');
+  document.querySelectorAll('.ex-card').forEach(card => card.addEventListener('click', () => openModal(card.dataset.id)));
+}
+document.getElementById('gymChips').addEventListener('click', e => {
+  if (!e.target.classList.contains('chip')) return;
+  document.querySelectorAll('#gymChips .chip').forEach(c => c.classList.remove('active'));
+  e.target.classList.add('active');
+  renderExercises(e.target.dataset.cat);
+});
+
+let modalChart = null;
+function openModal(id) {
+  const e = DATA.exercises.find(x => x.id === id);
+  if (!e) return;
+  document.getElementById('modalCat').textContent = e.category;
+  document.getElementById('modalCat').style.color = catColor(e.category);
+  document.getElementById('modalTitle').textContent = e.name;
+  document.getElementById('modalStats').innerHTML = `
+    <div class="ms"><div class="lbl">Max</div><div class="v">${e.max} <span style="font-size:13px;color:var(--muted)">lbs</span></div></div>
+    <div class="ms"><div class="lbl">Start</div><div class="v">${e.start} <span style="font-size:13px;color:var(--muted)">lbs</span></div></div>
+    <div class="ms"><div class="lbl">Gain</div><div class="v" style="color:${e.gain>0?'var(--accent)':'var(--muted)'}">${e.gain>0?'+':''}${e.gain} <span style="font-size:13px;color:var(--muted)">lbs</span></div></div>
+    <div class="ms"><div class="lbl">% gain</div><div class="v">${e.gain_pct}%</div></div>
+    <div class="ms"><div class="lbl">Sessions</div><div class="v">${e.sessions.length}</div></div>
+  `;
+  if (modalChart) modalChart.destroy();
+  const color = catColor(e.category);
+  modalChart = new Chart(document.getElementById('modalChart'), {
+    type: 'line',
+    data: { labels: e.sessions.map(s => fmtShort(s.date)), datasets: [{ label: 'Weight (lbs)', data: e.sessions.map(s => s.value), borderColor: color, backgroundColor: color + '22', borderWidth: 3, pointBackgroundColor: color, pointRadius: 6, pointHoverRadius: 8, tension: 0.25, fill: true }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0e1117', borderColor: C.border, borderWidth: 1, padding: 12, callbacks: { label: ctx => `${ctx.parsed.y} lbs` } } },
+      scales: { x: { grid: { color: C.border } }, y: { grid: { color: C.border }, ticks: { callback: v => v + ' lbs' } } },
+    },
+  });
+  document.getElementById('modalTable').innerHTML = `
+    <thead><tr><th>Date</th><th>Workout</th><th class="num">Weight (lbs)</th></tr></thead>
+    <tbody>${e.sessions.map(s => `<tr><td>${fmtDate(s.date)}</td><td><span style="color:${catColor(s.type ? s.type.toUpperCase() : e.category)}">${s.type || e.category}</span></td><td class="num">${s.value}</td></tr>`).join('')}</tbody>`;
+  document.getElementById('modalBg').classList.add('active');
+}
+document.getElementById('modalClose').addEventListener('click', () => document.getElementById('modalBg').classList.remove('active'));
+document.getElementById('modalBg').addEventListener('click', e => { if (e.target.id === 'modalBg') e.currentTarget.classList.remove('active'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.getElementById('modalBg').classList.remove('active'); document.getElementById('foodModalBg').classList.remove('active'); } });
+
+function renderPRs() {
+  document.getElementById('runTable').innerHTML = `
+    <thead><tr><th>Distance</th><th class="num">Time</th><th>Event</th></tr></thead>
+    <tbody>${DATA.running.map(r => `<tr><td><strong>${r.distance}m</strong></td><td class="num">${r.time}</td><td style="color:var(--muted);font-size:12px">${r.event}<br/><span style="font-size:11px">${r.date}</span></td></tr>`).join('')}</tbody>`;
+  document.getElementById('swimTable').innerHTML = `
+    <thead><tr><th>Event</th><th class="num">Time</th><th>Where</th></tr></thead>
+    <tbody>${DATA.swimming.map(s => `<tr><td><strong>${s.distance}</strong></td><td class="num">${s.time}</td><td style="color:var(--muted);font-size:12px">${s.event}<br/><span style="font-size:11px">${s.date}</span></td></tr>`).join('')}</tbody>`;
+}
+
+function renderPhotos() {
+  const photos = DATA.weekly_weight.filter(w => w.week).slice(0, 16);
+  document.getElementById('photoGrid').innerHTML = photos.map(w => {
+    const dateStr = w.date && String(w.date).length >= 10 ? fmtShort(String(w.date).slice(0, 10)) : '';
+    return `
+      <div class="photo-cell" data-week="${w.week}">
+        <img src="photos/week-${w.week}.jpg" alt="Week ${w.week}" style="width:100%;height:100%;object-fit:cover;display:none;position:absolute;inset:0" onload="this.style.display='block'" />
+        <div class="wknum">W${w.week}</div>
+        <div class="wkdate">${dateStr}</div>
+        <div class="wkicon">📷</div>
+      </div>`;
+  }).join('');
+}
+
+renderHero();
+renderWeight();
+renderFoodLog();
+renderSleep('day');
+renderSplit();
+renderExercises('ALL');
+renderPRs();
+renderPhotos();
+</script>
+
+</body>
+</html>

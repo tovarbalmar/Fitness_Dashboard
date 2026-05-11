@@ -1,0 +1,12 @@
+# Intermediate files (data is already embedded in index.html)
+data.json
+data.min.json
+exercises.json
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
